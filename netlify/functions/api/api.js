@@ -11,15 +11,15 @@ const mediaHandler = createMediaHandler({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
   api_key: process.env.CLOUDINARY_API_KEY,
   api_secret: process.env.CLOUDINARY_API_SECRET,
-  authorized: async (req, _res) => {
-    try {
-      if (process.env.NODE_ENV == 'development') {
-        return true;
-      }
+  authorized: async (req) => {
+    const clientId = process.env.TINA_CLIENT_ID?.trim();
+    if (!clientId || req.query.clientID !== clientId) {
+      return false;
+    }
 
-      const user = await isAuthorized(req);
-      
-      return user && user.verified;
+    try {
+      const user = await isAuthorized(req, clientId);
+      return user?.verified === true;
     } catch (e) {
       console.error(e);
       return false;
@@ -30,7 +30,9 @@ const mediaHandler = createMediaHandler({
 router.get('/cloudinary/media', mediaHandler);
 router.post('/cloudinary/media', mediaHandler);
 router.delete('/cloudinary/media/:media', (req, res) => {
-  req.query.media = ['media', req.params.media];
+  // Express 5 recalculates req.query on access. Give the media handler a stable query.
+  const query = { ...req.query, media: ['media', req.params.media] };
+  Object.defineProperty(req, 'query', { value: query });
   return mediaHandler(req, res);
 });
 
